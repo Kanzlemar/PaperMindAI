@@ -108,10 +108,13 @@ class RagService:
         if paper_ids is not None:
             owned_paper_ids = await self._filter_owned_paper_ids(db, user.id, paper_ids)
             if paper_ids and not owned_paper_ids:
-                # Explicit selection provided but none are valid: do not search
                 target_paper_ids = []
             else:
                 target_paper_ids = owned_paper_ids or None
+            if owned_paper_ids != conv.paper_ids:
+                conv.paper_ids = owned_paper_ids
+        else:
+            target_paper_ids = conv.paper_ids or None
             if owned_paper_ids != conv.paper_ids:
                 conv.paper_ids = owned_paper_ids
         else:
@@ -124,14 +127,19 @@ class RagService:
             role="user",
             content=question.strip(),
             citations=[],
-            follow_up_questions=[],
-        )
-        db.add(user_msg)
         # Embed question and retrieve user-isolated chunks
         query_vec = await embedding_service.embed_query(question.strip())
         if target_paper_ids == []:
             hits = []
         else:
+            hits = await vector_service.search_user_chunks(
+                db=db,
+                user_id=user.id,
+                query_vector=query_vec,
+                top_k=top_k,
+                paper_ids=target_paper_ids,
+                min_score=0.05,
+            )
             hits = await vector_service.search_user_chunks(
                 db=db,
                 user_id=user.id,
