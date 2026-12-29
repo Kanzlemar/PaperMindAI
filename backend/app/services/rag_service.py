@@ -115,6 +115,9 @@ class RagService:
                 conv.paper_ids = owned_paper_ids
         else:
             target_paper_ids = conv.paper_ids or None
+                conv.paper_ids = owned_paper_ids
+        else:
+            target_paper_ids = conv.paper_ids or None
             if owned_paper_ids != conv.paper_ids:
                 conv.paper_ids = owned_paper_ids
         else:
@@ -124,14 +127,19 @@ class RagService:
         user_msg = Message(
             conversation_id=conv.id,
             user_id=user.id,
-            role="user",
-            content=question.strip(),
-            citations=[],
         # Embed question and retrieve user-isolated chunks
         query_vec = await embedding_service.embed_query(question.strip())
         if target_paper_ids == []:
             hits = []
         else:
+            hits = await vector_service.search_user_chunks(
+                db=db,
+                user_id=user.id,
+                query_vector=query_vec,
+                top_k=top_k,
+                paper_ids=target_paper_ids,
+                min_score=0.05,
+            )
             hits = await vector_service.search_user_chunks(
                 db=db,
                 user_id=user.id,
